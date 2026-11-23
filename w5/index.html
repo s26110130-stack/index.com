@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>雲端心電感應 - 默契大考驗</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Quicksand & Noto Sans TC -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            pooh: {
+              yellow: '#FFE066',      // 小雞黃 / 維尼黃
+              lightyellow: '#FFF9DB', // 淺黃底色
+              red: '#E03131',         // 維尼紅
+              darkred: '#C92A2A',
+              brown: '#5C3D2E',       // 維尼棕文字與邊框
+              cream: '#FFFBEA',       // 奶油白背景
+              cardbg: '#FFF3BF'
+            }
+          },
+          fontFamily: {
+            sans: ['Quicksand', 'Noto Sans TC', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #FFF9DB;
+      color: #5C3D2E;
+      font-family: 'Quicksand', 'Noto Sans TC', sans-serif;
+    }
+
+    /* 3D CSS 翻牌動畫效果 */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      transform-style: preserve-3d;
+    }
+
+    .card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-front, .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: 1rem;
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* 小熊維尼風格邊框與陰影 */
+    .pooh-card {
+      border: 3px solid #5C3D2E;
+      box-shadow: 4px 4px 0px #5C3D2E;
+    }
+    .pooh-btn {
+      border: 2px solid #5C3D2E;
+      box-shadow: 3px 3px 0px #5C3D2E;
+      transition: all 0.1s ease;
+    }
+    .pooh-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px #5C3D2E;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-pooh-yellow border-b-4 border-pooh-brown p-4 shadow-md sticky top-0 z-40">
+    <div class="max-w-4xl mx-auto flex justify-between items-center">
+      <div class="flex items-center space-x-2">
+        <span class="text-3xl">🍯</span>
+        <h1 class="text-2xl font-extrabold tracking-wider text-pooh-brown">雲端心電感應</h1>
+      </div>
+      
+      <!-- 房間標籤與隱藏房主按鈕 -->
+      <div class="flex items-center space-x-3">
+        <div id="roomBadge" class="hidden bg-pooh-cream border-2 border-pooh-brown px-3 py-1 rounded-full text-sm font-bold text-pooh-brown">
+          房號：<span id="displayRoomId">-</span>
+        </div>
+        <!-- 隱藏控制台觸發按鈕 (暗號蜜蜂) -->
+        <button id="secretHostBtn" title="隱藏控制台" class="text-2xl hover:scale-125 transition-transform duration-200">
+          🐝
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main class="max-w-4xl mx-auto p-4 flex-grow w-full">
+
+    <!-- 步驟 1: 登入與選擇/建立房間 -->
+    <section id="loginSection" class="bg-pooh-cream pooh-card rounded-2xl p-6 md:p-8 my-6">
+      <div class="text-center mb-6">
+        <h2 class="text-3xl font-extrabold mb-2 text-pooh-brown">🐥 歡迎來到默契大考驗 🐻</h2>
+        <p class="text-pooh-brown font-semibold opacity-80">輸入暱稱與房間代碼，測試大家的心電感應吧！</p>
+      </div>
+
+      <div class="max-w-md mx-auto space-y-4">
+        <div>
+          <label class="block text-pooh-brown font-bold mb-1">你的暱稱：</label>
+          <input type="text" id="inputPlayerName" placeholder="例如：跳跳虎" 
+            class="w-full p-3 rounded-xl border-2 border-pooh-brown bg-white focus:outline-none focus:ring-2 focus:ring-pooh-yellow text-lg font-bold">
+        </div>
+
+        <div>
+          <label class="block text-pooh-brown font-bold mb-1">房間代碼：</label>
+          <input type="text" id="inputRoomId" placeholder="例如：101 或 roomA" 
+            class="w-full p-3 rounded-xl border-2 border-pooh-brown bg-white focus:outline-none focus:ring-2 focus:ring-pooh-yellow text-lg font-bold uppercase">
+        </div>
+
+        <div class="pt-2 flex flex-col sm:flex-row gap-3">
+          <button onclick="joinGame('player')" class="flex-1 bg-pooh-yellow hover:bg-yellow-300 text-pooh-brown font-extrabold py-3 px-4 rounded-xl pooh-btn text-lg">
+            🎮 以玩家身份進入
+          </button>
+          <button onclick="joinGame('host')" class="flex-1 bg-pooh-red hover:bg-pooh-darkred text-white font-extrabold py-3 px-4 rounded-xl pooh-btn text-lg">
+            👑 創建/管理房間 (房主)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 步驟 2: 遊戲主介面 -->
+    <section id="gameSection" class="hidden space-y-6">
+
+      <!-- 隱藏房主控制台區塊 -->
+      <div id="hostPanel" class="hidden bg-pooh-red text-white pooh-card rounded-2xl p-5 relative">
+        <div class="flex justify-between items-center mb-4 border-b-2 border-white/30 pb-2">
+          <h3 class="text-xl font-extrabold flex items-center gap-2">
+            <span>👑 隱藏房主控制台</span>
+            <span class="text-xs bg-white text-pooh-red px-2 py-0.5 rounded-full font-bold">Host Mode</span>
+          </h3>
+          <button onclick="toggleHostPanel()" class="text-white hover:text-pooh-yellow text-sm underline font-bold">收起控制台</button>
+        </div>
+        
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-bold mb-1">📢 出題 (設定本輪問題)：</label>
+            <div class="flex gap-2">
+              <input type="text" id="hostQuestionInput" placeholder="例如：提到黃色的水果，你會想到什麼？" 
+                class="flex-grow p-2.5 rounded-xl border-2 border-pooh-brown text-pooh-brown font-bold focus:outline-none">
+              <button onclick="hostSetQuestion()" class="bg-pooh-yellow hover:bg-yellow-300 text-pooh-brown font-extrabold px-4 py-2 rounded-xl pooh-btn whitespace-nowrap">
+                發布題目
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-3 pt-2">
+            <button onclick="hostReveal()" class="bg-yellow-400 hover:bg-yellow-300 text-pooh-brown font-extrabold px-6 py-2.5 rounded-xl pooh-btn flex-1">
+              🃏 全網頁同步開牌！
+            </button>
+            <button onclick="hostReset()" class="bg-gray-700 hover:bg-gray-800 text-white font-bold px-4 py-2.5 rounded-xl pooh-btn">
+              🔄 重置本局房間
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 題目與狀態看板 -->
+      <div class="bg-pooh-cream pooh-card rounded-2xl p-6 text-center relative">
+        <div class="inline-block bg-pooh-yellow border-2 border-pooh-brown px-4 py-1 rounded-full text-sm font-extrabold mb-3">
+          當前遊戲狀態：<span id="gameStatusText" class="text-pooh-red">準備中...</span>
+        </div>
+        <h2 id="questionDisplay" class="text-2xl md:text-3xl font-extrabold text-pooh-brown">
+          等待房主出題中...
+        </h2>
+      </div>
+
+      <!-- 玩家填答區 -->
+      <div id="answerInputArea" class="bg-pooh-lightyellow pooh-card rounded-2xl p-6">
+        <h3 class="text-xl font-bold mb-3 text-pooh-brown flex items-center gap-2">
+          <span>✏️ 你的答案：</span>
+          <span id="mySubmittedStatus" class="text-sm font-normal text-green-700 bg-green-100 px-2.5 py-0.5 rounded-full border border-green-400 hidden">已成功送出</span>
+        </h3>
+        <div class="flex gap-3">
+          <input type="text" id="inputAnswer" placeholder="請輸入你的回答..." 
+            class="flex-grow p-3 rounded-xl border-2 border-pooh-brown bg-white text-lg font-bold focus:outline-none focus:ring-2 focus:ring-pooh-yellow">
+          <button onclick="submitAnswer()" class="bg-pooh-yellow hover:bg-yellow-300 text-pooh-brown font-extrabold px-6 py-3 rounded-xl pooh-btn text-lg">
+            送出
+          </button>
+        </div>
+      </div>
+
+      <!-- 玩家卡片展示區 (3D 翻牌) -->
+      <div>
+        <div class="flex justify-between items-center mb-4 px-2">
+          <h3 class="text-xl font-extrabold text-pooh-brown flex items-center gap-2">
+            <span>🐥 玩家回答列表</span>
+            <span id="playerCountBadge" class="text-sm bg-pooh-yellow px-2 py-0.5 rounded-full border border-pooh-brown">0 人</span>
+          </h3>
+          <span class="text-xs text-pooh-brown opacity-75 font-bold">狀態自動同步中 ⚡</span>
+        </div>
+
+        <div id="cardsContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+          <!-- 動態卡片注入處 -->
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="text-center p-4 text-xs font-bold text-pooh-brown opacity-75 border-t-2 border-pooh-brown/20 mt-8">
+    雲端心電感應 - 小雞黃默契考驗 🍯 | Powered by Google Apps Script & Tailwind CSS
+  </footer>
+
+  <!-- 應用程式邏輯 (Vanilla JS) -->
+  <script>
+    // 介面與 GAS 雲端 API 設定
+    const SHEET_NAME = 'TelepathyData';
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbylqF4apr5_7_pkHbbUQ6VFTNwMds4zYd36zROsAJ6k0IDo6s_cNYjV_AfEWPDHG5Vb/exec";
+
+    // 全域變數
+    let currentRoom = "";
+    let myName = "";
+    let isHost = false;
+    let pollingTimer = null;
+    let localGameState = {
+      status: "setup",
+      question: "",
+      answers: {}
+    };
+
+    // 頁面初始化
+    document.addEventListener("DOMContentLoaded", () => {
+      // 點擊右上角蜜蜂 icon 可開關房主控制台
+      document.getElementById("secretHostBtn").addEventListener("click", () => {
+        toggleHostPanel();
+      });
+    });
+
+    // 登入並進入房間
+    function joinGame(role) {
+      const nameInput = document.getElementById("inputPlayerName").value.trim();
+      const roomInput = document.getElementById("inputRoomId").value.trim();
+
+      if (!nameInput) {
+        alert("請輸入你的暱稱！");
+        return;
+      }
+      if (!roomInput) {
+        alert("請輸入房間代碼！");
+        return;
+      }
+
+      myName = nameInput;
+      currentRoom = roomInput;
+      isHost = (role === 'host');
+
+      document.getElementById("displayRoomId").innerText = currentRoom;
+      document.getElementById("roomBadge").classList.remove("hidden");
+      
+      document.getElementById("loginSection").classList.add("hidden");
+      document.getElementById("gameSection").classList.remove("hidden");
+
+      if (isHost) {
+        document.getElementById("hostPanel").classList.remove("hidden");
+      }
+
+      // 開始輪詢 API (每 2.5 秒更新一次)
+      fetchGameState();
+      pollingTimer = setInterval(fetchGameState, 2500);
+    }
+
+    // 抓取房間最新狀態 (GET)
+    async function fetchGameState() {
+      if (!currentRoom) return;
+
+      try {
+        const response = await fetch(`${GAS_API_URL}?room=${encodeURIComponent(currentRoom)}`);
+        const data = await response.json();
+        
+        localGameState = data;
+        renderUI();
+      } catch (error) {
+        console.error("抓取房間狀態失敗:", error);
+      }
+    }
+
+    // 發送更新請求至 GAS API (POST)
+    async function postGAS(payload) {
+      try {
+        await fetch(GAS_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ room: currentRoom, ...payload })
+        });
+        fetchGameState();
+      } catch (error) {
+        console.error("發送資料失敗:", error);
+      }
+    }
+
+    // 渲染 UI 畫面與 3D 翻牌動畫
+    function renderUI() {
+      const { status, question, answers } = localGameState;
+
+      // 1. 遊戲狀態提示
+      const statusTextMap = {
+        "setup": "等待房主出題 ⏳",
+        "playing": "大家填答中 ✍️",
+        "revealed": "翻牌開牌中！🎉"
+      };
+      document.getElementById("gameStatusText").innerText = statusTextMap[status] || status;
+
+      // 2. 顯示題目
+      document.getElementById("questionDisplay").innerText = question || "等待房主出題中...";
+
+      // 3. 填答狀態更新
+      const mySubmittedStatus = document.getElementById("mySubmittedStatus");
+      if (answers && answers[myName] !== undefined) {
+        mySubmittedStatus.classList.remove("hidden");
+      } else {
+        mySubmittedStatus.classList.add("hidden");
+      }
+
+      // 4. 渲染卡片 (3D CSS 翻牌)
+      const container = document.getElementById("cardsContainer");
+      const playerNames = Object.keys(answers || {});
+      document.getElementById("playerCountBadge").innerText = `${playerNames.length} 人`;
+
+      container.innerHTML = "";
+      if (playerNames.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center text-pooh-brown opacity-60 font-bold py-8">目前還沒有玩家送出答案喔~</div>`;
+        return;
+      }
+
+      const isRevealed = (status === "revealed");
+
+      playerNames.forEach(name => {
+        const answerText = answers[name];
+        
+        const cardWrapper = document.createElement("div");
+        cardWrapper.className = "h-36 perspective-1000";
+
+        cardWrapper.innerHTML = `
+          <div class="card-inner ${isRevealed ? 'is-flipped' : ''}">
+            <!-- 卡片背面 (未開牌) -->
+            <div class="card-front pooh-card bg-pooh-yellow p-4 flex flex-col justify-between items-center text-center">
+              <span class="text-xs font-bold bg-white/70 text-pooh-brown px-2 py-0.5 rounded-full border border-pooh-brown w-full truncate">${escapeHtml(name)}</span>
+              <div class="text-3xl">🍯</div>
+              <span class="text-xs font-extrabold text-pooh-brown">已卡位！</span>
+            </div>
+
+            <!-- 卡片正面 (開牌後顯示答案) -->
+            <div class="card-back pooh-card bg-white p-4 flex flex-col justify-between items-center text-center border-pooh-red">
+              <span class="text-xs font-bold bg-pooh-yellow text-pooh-brown px-2 py-0.5 rounded-full border border-pooh-brown w-full truncate">${escapeHtml(name)}</span>
+              <div class="text-lg font-extrabold text-pooh-brown my-auto break-all line-clamp-2">${escapeHtml(answerText)}</div>
+              <span class="text-[10px] text-pooh-brown opacity-60 font-bold">心電感應結果</span>
+            </div>
+          </div>
+        `;
+
+        container.appendChild(cardWrapper);
+      });
+    }
+
+    // 玩家提交答案
+    function submitAnswer() {
+      const answerInput = document.getElementById("inputAnswer");
+      const answer = answerInput.value.trim();
+      if (!answer) {
+        alert("請輸入答案再送出喔！");
+        return;
+      }
+
+      postGAS({
+        action: "submit_answer",
+        playerName: myName,
+        answer: answer
+      });
+
+      answerInput.value = "";
+    }
+
+    // 房主發布題目
+    function hostSetQuestion() {
+      const qInput = document.getElementById("hostQuestionInput");
+      const question = qInput.value.trim();
+      if (!question) {
+        alert("請輸入題目內容！");
+        return;
+      }
+
+      postGAS({
+        action: "set_question",
+        question: question
+      });
+
+      qInput.value = "";
+    }
+
+    // 房主同步開牌
+    function hostReveal() {
+      postGAS({ action: "reveal" });
+    }
+
+    // 房主重置房間
+    function hostReset() {
+      if (confirm("確定要重置這個房間的題目與答案嗎？")) {
+        postGAS({ action: "reset" });
+      }
+    }
+
+    // 切換隱藏房主面板顯示
+    function toggleHostPanel() {
+      const panel = document.getElementById("hostPanel");
+      panel.classList.toggle("hidden");
+    }
+
+    // HTML 轉義工具，防止腳本注入
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
